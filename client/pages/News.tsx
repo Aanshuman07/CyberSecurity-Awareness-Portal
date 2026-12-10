@@ -19,12 +19,14 @@ import {
   RefreshCw,
   Loader2,
   Eye,
+  ExternalLink,
 } from "lucide-react";
 import { newsService, NewsArticle } from "@/lib/newsService";
 
 export default function News() {
   const [newsArticles, setNewsArticles] = useState<NewsArticle[]>([]);
   const [filteredArticles, setFilteredArticles] = useState<NewsArticle[]>([]);
+  const [feedSource, setFeedSource] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -50,11 +52,12 @@ export default function News() {
     let filtered = newsArticles;
 
     if (searchQuery) {
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (article) =>
-          article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          article.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          article.category.toLowerCase().includes(searchQuery.toLowerCase()),
+          article.title.toLowerCase().includes(q) ||
+          article.summary.toLowerCase().includes(q) ||
+          article.category.toLowerCase().includes(q),
       );
     }
 
@@ -70,13 +73,10 @@ export default function News() {
   const loadLatestNews = async () => {
     try {
       setIsLoading(true);
-      const articles = await newsService.fetchLatestCyberSecurityNews();
-      const articlesWithOverviews = articles.map((article) => ({
-        ...article,
-        overview: newsService.getFallbackOverview(article),
-      }));
-
-      setNewsArticles(articlesWithOverviews);
+      const { articles, source } =
+        await newsService.fetchLatestCyberSecurityNews(false);
+      setNewsArticles(articles);
+      setFeedSource(source);
       setLastUpdated(new Date());
     } catch (error) {
       console.error("Failed to load news:", error);
@@ -88,16 +88,10 @@ export default function News() {
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      setNewsArticles([]);
-      setFilteredArticles([]);
-
-      const articles = await newsService.fetchLatestCyberSecurityNews();
-      const articlesWithOverviews = articles.map((article) => ({
-        ...article,
-        overview: newsService.getFallbackOverview(article),
-      }));
-
-      setNewsArticles(articlesWithOverviews);
+      const { articles, source } =
+        await newsService.fetchLatestCyberSecurityNews(true);
+      setNewsArticles(articles);
+      setFeedSource(source);
       setLastUpdated(new Date());
     } catch (error) {
       console.error("Failed to refresh news:", error);
@@ -110,10 +104,11 @@ export default function News() {
     setSelectedCategory(category === "All" ? null : category);
   };
 
-  const getSeverityVariant = (severity: string): "default" | "secondary" | "destructive" | "outline" => {
+  const getSeverityVariant = (
+    severity: string,
+  ): "default" | "secondary" | "destructive" | "outline" => {
     switch (severity) {
       case "Critical":
-        return "destructive";
       case "High":
         return "destructive";
       case "Medium":
@@ -137,7 +132,8 @@ export default function News() {
             Security Intelligence
           </h1>
           <p className="text-base text-muted-foreground leading-relaxed">
-            Real-time cybersecurity advisories, disclosure reports, and emerging attack vector summaries.
+            Real-time CISA Known Exploited Vulnerabilities (KEV) advisories and
+            defensive remediation summaries.
           </p>
         </div>
 
@@ -168,8 +164,17 @@ export default function News() {
                 )}
                 Refresh
               </Button>
+              {feedSource && (
+                <Badge variant="outline" className="text-[11px] font-normal">
+                  {feedSource === "cisa-kev"
+                    ? "CISA KEV Live"
+                    : "Curated Advisory Feed"}
+                </Badge>
+              )}
               <span className="text-xs text-muted-foreground hidden sm:inline-block">
-                {lastUpdated ? `Sync: ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ""}
+                {lastUpdated
+                  ? `Sync: ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                  : ""}
               </span>
             </div>
           </div>
@@ -195,7 +200,8 @@ export default function News() {
           </div>
 
           <div className="text-xs text-muted-foreground pt-1">
-            Showing {filteredArticles.length} of {newsArticles.length} advisories
+            Showing {filteredArticles.length} of {newsArticles.length}{" "}
+            advisories
           </div>
         </div>
 
@@ -203,7 +209,10 @@ export default function News() {
         {isLoading && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 max-w-5xl mx-auto">
             {[...Array(4)].map((_, index) => (
-              <Card key={index} className="border border-border/60 bg-card p-5 space-y-4 animate-pulse">
+              <Card
+                key={index}
+                className="border border-border/60 bg-card p-5 space-y-4 animate-pulse"
+              >
                 <div className="flex justify-between">
                   <div className="h-4 w-20 bg-muted/70 rounded" />
                   <div className="h-4 w-16 bg-muted/70 rounded" />
@@ -234,7 +243,9 @@ export default function News() {
                     >
                       {article.severity}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">{article.category}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {article.category}
+                    </span>
                   </div>
 
                   <CardTitle className="text-base font-semibold leading-snug">
@@ -260,7 +271,6 @@ export default function News() {
                       <span>{article.source}</span>
                     </div>
 
-                    {/* Overview snippet */}
                     {article.overview && (
                       <div className="p-3 rounded-lg bg-muted/30 border border-border/40 text-xs">
                         <div className="flex items-center gap-1.5 font-medium text-foreground mb-1">
@@ -270,6 +280,20 @@ export default function News() {
                         <p className="text-muted-foreground text-[11px] leading-relaxed line-clamp-2">
                           {article.overview}
                         </p>
+                      </div>
+                    )}
+
+                    {article.url && (
+                      <div className="flex justify-end">
+                        <a
+                          href={article.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          View Official Advisory
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
                       </div>
                     )}
                   </div>

@@ -11,7 +11,9 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 
 export function Header() {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(
+    () => localStorage.getItem("theme") !== "light",
+  );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, logout } = useAuth();
   const location = useLocation();
@@ -70,6 +72,7 @@ export function Header() {
     { name: "Learning", href: "/learning" },
     { name: "Threats", href: "/threats" },
     { name: "Quiz", href: "/quiz" },
+    { name: "Labs", href: "/labs" },
     { name: "News", href: "/news" },
     { name: "Dashboard", href: "/dashboard" },
   ];

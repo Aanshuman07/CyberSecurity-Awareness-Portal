@@ -1,3 +1,5 @@
+import { additionalCourses } from "./additionalCourses";
+
 export interface ThreatExample {
   name: string;
   description: string;
@@ -1320,8 +1322,8 @@ for (let i = 11; i <= 15; i++) {
     lessons: 15 + (i % 25),
     difficulty: difficulty,
     category: category,
-    rating: Math.round((4.2 + Math.random() * 0.7) * 10) / 10,
-    students: 1000 + i * 123 + Math.floor(Math.random() * 500),
+    rating: Math.round((4.2 + ((i * 3) % 7) / 10) * 10) / 10,
+    students: 1000 + i * 123 + ((i * 47) % 500),
     objectives: [
       `Master ${category.toLowerCase()} concepts and methodologies`,
       "Implement industry-standard security best practices",
@@ -1371,6 +1373,13 @@ for (let i = 11; i <= 15; i++) {
     certification: true,
     imageUrl: `https://images.unsplash.com/photo-${1560000000 + i}000000?w=400`,
   });
+}
+
+// Merge additional specialization courses cleanly without duplicates
+for (const extra of additionalCourses) {
+  if (!coursesData.some((c) => c.id === extra.id)) {
+    coursesData.push(extra);
+  }
 }
 
 export const getCourseById = (id: string): CourseData | undefined => {

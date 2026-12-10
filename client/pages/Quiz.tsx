@@ -1,3 +1,4 @@
+import { useState, useEffect, useCallback } from "react";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import {
@@ -25,42 +26,59 @@ import {
   Play,
   Search,
   ArrowRight,
+  Timer,
 } from "lucide-react";
-import { useState, useEffect } from "react";
 import {
   quizzesData,
   QuizData,
   generateQuizQuestionsOnDemand,
 } from "@/lib/quizzesData";
+import { useAuth } from "@/contexts/AuthContext";
+import { getQuizResults, saveQuizResult } from "@/lib/progressStorage";
 import { Link } from "react-router-dom";
 
+function formatCountdown(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export default function Quiz() {
+  const { user } = useAuth();
+  const userId = user?.firebaseUid || user?.id || "";
+
   const [currentQuiz, setCurrentQuiz] = useState<QuizData | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string>("");
   const [userAnswers, setUserAnswers] = useState<number[]>([]);
   const [showResults, setShowResults] = useState(false);
-  const [quizCompleted, setQuizCompleted] = useState(false);
-  const [quizzes, setQuizzes] = useState<QuizData[]>([]);
-  const [filteredQuizzes, setFilteredQuizzes] = useState<QuizData[]>([]);
+  const [secondsLeft, setSecondsLeft] = useState<number>(0);
+  const [quizzes, setQuizzes] = useState<QuizData[]>(quizzesData);
+  const [filteredQuizzes, setFilteredQuizzes] =
+    useState<QuizData[]>(quizzesData);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState(false);
+  const [pastAttempts, setPastAttempts] = useState(() =>
+    userId ? getQuizResults(userId) : [],
+  );
 
   useEffect(() => {
-    setQuizzes(quizzesData);
-    setFilteredQuizzes(quizzesData);
-  }, []);
+    if (userId) {
+      setPastAttempts(getQuizResults(userId));
+    }
+  }, [userId]);
 
   useEffect(() => {
     let filtered = quizzes;
 
     if (searchQuery) {
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (quiz) =>
-          quiz.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          quiz.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          quiz.category.toLowerCase().includes(searchQuery.toLowerCase()),
+          quiz.title.toLowerCase().includes(q) ||
+          quiz.description.toLowerCase().includes(q) ||
+          quiz.category.toLowerCase().includes(q),
       );
     }
 
@@ -71,6 +89,59 @@ export default function Quiz() {
     setFilteredQuizzes(filtered);
   }, [quizzes, searchQuery, selectedCategory]);
 
+  const finishQuiz = useCallback(
+    (quiz: QuizData, finalAnswers: number[], remainingSec: number) => {
+      const paddedAnswers = quiz.questions.map((_, idx) =>
+        idx < finalAnswers.length ? finalAnswers[idx] : -1,
+      );
+      const correctCount = paddedAnswers.filter(
+        (ans, idx) => ans === quiz.questions[idx].correctAnswer,
+      ).length;
+      const percentage =
+        quiz.questions.length > 0
+          ? Math.round((correctCount / quiz.questions.length) * 100)
+          : 0;
+      const totalDurationSec = quiz.timeLimit * 60;
+      const timeTakenSec = Math.max(0, totalDurationSec - remainingSec);
+
+      setUserAnswers(paddedAnswers);
+      setShowResults(true);
+
+      if (userId) {
+        saveQuizResult(userId, {
+          quizId: quiz.id,
+          quizTitle: quiz.title,
+          category: quiz.category,
+          score: percentage,
+          correctCount,
+          totalQuestions: quiz.questions.length,
+          passed: percentage >= quiz.passingScore,
+          timeTakenSec,
+          completedAt: new Date().toISOString(),
+        });
+        setPastAttempts(getQuizResults(userId));
+      }
+    },
+    [userId],
+  );
+
+  useEffect(() => {
+    if (!currentQuiz || showResults) return;
+
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          finishQuiz(currentQuiz, userAnswers, 0);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [currentQuiz, showResults, finishQuiz, userAnswers]);
+
   const startQuiz = async (quizId: string) => {
     const quiz = quizzes.find((q) => q.id === quizId);
     if (!quiz) return;
@@ -79,7 +150,7 @@ export default function Quiz() {
 
     try {
       let finalQuiz = quiz;
-      if (quizId.startsWith("quiz-") && parseInt(quizId.split("-")[1]) >= 6) {
+      if (quizId.startsWith("quiz-") && parseInt(quizId.split("-")[1], 10) >= 6) {
         const aiQuiz = await generateQuizQuestionsOnDemand(quizId);
         if (aiQuiz) {
           finalQuiz = aiQuiz;
@@ -94,47 +165,42 @@ export default function Quiz() {
       setCurrentQuestion(0);
       setUserAnswers([]);
       setShowResults(false);
-      setQuizCompleted(false);
       setSelectedAnswer("");
+      setSecondsLeft(finalQuiz.timeLimit * 60);
     } catch (error) {
       console.error("Error starting quiz:", error);
       setCurrentQuiz(quiz);
       setCurrentQuestion(0);
       setUserAnswers([]);
       setShowResults(false);
-      setQuizCompleted(false);
       setSelectedAnswer("");
+      setSecondsLeft(quiz.timeLimit * 60);
     } finally {
       setIsLoadingQuiz(false);
     }
   };
 
-  const handleAnswerSelect = (answer: string) => {
-    setSelectedAnswer(answer);
-  };
-
   const handleNextQuestion = () => {
     if (!currentQuiz) return;
 
-    const answerIndex = parseInt(selectedAnswer);
+    const answerIndex = parseInt(selectedAnswer, 10);
     const newAnswers = [...userAnswers, answerIndex];
-    setUserAnswers(newAnswers);
 
     if (currentQuestion < currentQuiz.questions.length - 1) {
+      setUserAnswers(newAnswers);
       setCurrentQuestion(currentQuestion + 1);
       setSelectedAnswer("");
     } else {
-      setQuizCompleted(true);
-      setShowResults(true);
+      finishQuiz(currentQuiz, newAnswers, secondsLeft);
     }
   };
 
   const calculateScore = () => {
-    if (!currentQuiz) return 0;
+    if (!currentQuiz || currentQuiz.questions.length === 0) return 0;
 
     let correct = 0;
     userAnswers.forEach((answer, index) => {
-      if (answer === currentQuiz.questions[index].correctAnswer) {
+      if (answer === currentQuiz.questions[index]?.correctAnswer) {
         correct++;
       }
     });
@@ -146,8 +212,8 @@ export default function Quiz() {
     setCurrentQuestion(0);
     setUserAnswers([]);
     setShowResults(false);
-    setQuizCompleted(false);
     setSelectedAnswer("");
+    setSecondsLeft(0);
   };
 
   if (currentQuiz && !showResults) {
@@ -165,9 +231,26 @@ export default function Quiz() {
               <span className="text-xs font-medium text-muted-foreground">
                 Question {currentQuestion + 1} of {currentQuiz.questions.length}
               </span>
-              <Button variant="ghost" size="sm" onClick={resetQuiz} className="h-7 text-xs text-muted-foreground hover:text-foreground">
-                Exit Assessment
-              </Button>
+              <div className="flex items-center gap-3">
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded-md border ${
+                    secondsLeft <= 60
+                      ? "text-rose-400 border-rose-500/30 bg-rose-500/10"
+                      : "text-foreground border-border/60 bg-muted/40"
+                  }`}
+                >
+                  <Timer className="h-3.5 w-3.5" />
+                  {formatCountdown(secondsLeft)}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetQuiz}
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Exit Assessment
+                </Button>
+              </div>
             </div>
             <Progress value={progress} className="h-1.5" />
           </div>
@@ -176,7 +259,9 @@ export default function Quiz() {
           <Card className="border border-border/60 bg-card shadow-sm">
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-muted-foreground">{currentQuiz.category}</span>
+                <span className="text-xs text-muted-foreground">
+                  {currentQuiz.category}
+                </span>
                 <Badge variant="outline" className="text-[11px] font-normal">
                   {question.difficulty}
                 </Badge>
@@ -188,7 +273,7 @@ export default function Quiz() {
             <CardContent>
               <RadioGroup
                 value={selectedAnswer}
-                onValueChange={handleAnswerSelect}
+                onValueChange={setSelectedAnswer}
                 className="space-y-2.5"
               >
                 {question.options.map((option, index) => (
@@ -199,7 +284,7 @@ export default function Quiz() {
                         ? "border-primary bg-primary/5"
                         : "border-border/60 hover:bg-muted/30"
                     }`}
-                    onClick={() => handleAnswerSelect(index.toString())}
+                    onClick={() => setSelectedAnswer(index.toString())}
                   >
                     <RadioGroupItem
                       value={index.toString()}
@@ -236,14 +321,13 @@ export default function Quiz() {
   if (showResults && currentQuiz) {
     const score = calculateScore();
     const correct = userAnswers.filter(
-      (answer, index) => answer === currentQuiz.questions[index].correctAnswer,
+      (answer, index) => answer === currentQuiz.questions[index]?.correctAnswer,
     ).length;
 
     return (
       <div className="min-h-screen bg-background flex flex-col">
         <Header />
         <main className="container px-4 py-12 max-w-2xl flex-1 animate-fade-up">
-          {/* Results Header */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-muted/60 text-foreground mb-3">
               <Trophy className="h-6 w-6" />
@@ -251,30 +335,37 @@ export default function Quiz() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Assessment Completed
             </h1>
-            <p className="text-xs text-muted-foreground mt-1">Review your results and rationales</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Review your results and rationales
+            </p>
           </div>
 
-          {/* Score Card */}
           <Card className="border border-border/60 bg-card mb-8 text-center p-6 shadow-sm">
             <div className="text-5xl font-extrabold tracking-tight text-foreground mb-2">
               {score}%
             </div>
             <p className="text-xs text-muted-foreground mb-4">
-              {correct} of {currentQuiz.questions.length} questions answered correctly
+              {correct} of {currentQuiz.questions.length} questions answered
+              correctly
             </p>
             <Badge
-              variant={score >= 80 ? "default" : score >= 60 ? "secondary" : "outline"}
+              variant={
+                score >= currentQuiz.passingScore
+                  ? "default"
+                  : score >= 60
+                    ? "secondary"
+                    : "outline"
+              }
               className="text-xs font-normal px-3 py-1"
             >
-              {score >= 80
-                ? "Exemplary Knowledge"
+              {score >= currentQuiz.passingScore
+                ? "Passed Assessment"
                 : score >= 60
                   ? "Proficient"
                   : "Needs Review"}
             </Badge>
           </Card>
 
-          {/* Question Review */}
           <div className="space-y-4 mb-8">
             <h2 className="text-base font-semibold">Answer Rationales</h2>
             {currentQuiz.questions.map((question, index) => {
@@ -282,10 +373,15 @@ export default function Quiz() {
               const isCorrect = userAnswer === question.correctAnswer;
 
               return (
-                <Card key={question.id} className="border border-border/60 bg-card">
+                <Card
+                  key={question.id}
+                  className="border border-border/60 bg-card"
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs text-muted-foreground">Question {index + 1}</span>
+                      <span className="text-xs text-muted-foreground">
+                        Question {index + 1}
+                      </span>
                       <div className="flex items-center gap-1.5 text-xs">
                         {isCorrect ? (
                           <span className="text-emerald-500 flex items-center gap-1">
@@ -298,14 +394,18 @@ export default function Quiz() {
                         )}
                       </div>
                     </div>
-                    <p className="text-sm font-medium text-foreground">{question.question}</p>
+                    <p className="text-sm font-medium text-foreground">
+                      {question.question}
+                    </p>
                   </CardHeader>
                   <CardContent className="space-y-3 pt-0 text-xs">
                     <div className="space-y-1">
                       <p className="text-muted-foreground">
                         Your answer:{" "}
                         <span className="font-medium text-foreground">
-                          {question.options[userAnswer]}
+                          {userAnswer >= 0 && question.options[userAnswer]
+                            ? question.options[userAnswer]
+                            : "Unanswered (timed out)"}
                         </span>
                       </p>
                       {!isCorrect && (
@@ -326,9 +426,12 @@ export default function Quiz() {
             })}
           </div>
 
-          {/* Actions */}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button onClick={resetQuiz} variant="outline" className="h-9 text-xs border-border/60">
+            <Button
+              onClick={resetQuiz}
+              variant="outline"
+              className="h-9 text-xs border-border/60"
+            >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
               Retake / Other Quizzes
             </Button>
@@ -342,11 +445,18 @@ export default function Quiz() {
     );
   }
 
+  const averageScore =
+    pastAttempts.length > 0
+      ? Math.round(
+          pastAttempts.reduce((sum, a) => sum + a.score, 0) /
+            pastAttempts.length,
+        )
+      : null;
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Header />
       <main className="container px-4 py-12 flex-1">
-        {/* Header Section */}
         <div className="text-center max-w-2xl mx-auto mb-12 animate-fade-up">
           <div className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium bg-muted/50 text-muted-foreground border-border/60 mb-4">
             <HelpCircle className="mr-1.5 h-3.5 w-3.5 text-primary" />
@@ -356,7 +466,8 @@ export default function Quiz() {
             Test Your Knowledge
           </h1>
           <p className="text-base text-muted-foreground leading-relaxed">
-            Validate and reinforce your defense capabilities with interactive practical quizzes.
+            Validate and reinforce your defense capabilities with timed,
+            interactive practical quizzes.
           </p>
         </div>
 
@@ -374,15 +485,21 @@ export default function Quiz() {
           <Card className="border border-border/60 bg-card text-center">
             <CardContent className="p-5">
               <Target className="h-5 w-5 text-muted-foreground mx-auto mb-2" />
-              <div className="text-2xl font-bold tracking-tight">85%</div>
-              <p className="text-xs text-muted-foreground">Average Pass Rate</p>
+              <div className="text-2xl font-bold tracking-tight">
+                {averageScore !== null ? `${averageScore}%` : "--"}
+              </div>
+              <p className="text-xs text-muted-foreground">Your Avg Score</p>
             </CardContent>
           </Card>
           <Card className="border border-border/60 bg-card text-center">
             <CardContent className="p-5">
               <Trophy className="h-5 w-5 text-muted-foreground mx-auto mb-2" />
-              <div className="text-2xl font-bold tracking-tight">5K+</div>
-              <p className="text-xs text-muted-foreground">Completed Tests</p>
+              <div className="text-2xl font-bold tracking-tight">
+                {pastAttempts.length}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Your Completed Tests
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -399,7 +516,6 @@ export default function Quiz() {
             />
           </div>
 
-          {/* Category Filters */}
           <div className="flex flex-wrap gap-1.5">
             <Button
               variant={selectedCategory ? "outline" : "default"}
@@ -409,17 +525,21 @@ export default function Quiz() {
             >
               All Topics
             </Button>
-            {[...new Set(quizzes.map((q) => q.category))].slice(0, 8).map((category) => (
-              <Button
-                key={category}
-                variant={selectedCategory === category ? "default" : "outline"}
-                size="sm"
-                className="h-7 text-xs px-2.5 rounded-full"
-                onClick={() => setSelectedCategory(category)}
-              >
-                {category}
-              </Button>
-            ))}
+            {[...new Set(quizzes.map((q) => q.category))]
+              .slice(0, 8)
+              .map((category) => (
+                <Button
+                  key={category}
+                  variant={
+                    selectedCategory === category ? "default" : "outline"
+                  }
+                  size="sm"
+                  className="h-7 text-xs px-2.5 rounded-full"
+                  onClick={() => setSelectedCategory(category)}
+                >
+                  {category}
+                </Button>
+              ))}
           </div>
 
           <div className="text-xs text-muted-foreground pt-1">
@@ -439,7 +559,9 @@ export default function Quiz() {
                   <Badge variant="outline" className="text-xs font-normal">
                     {quiz.difficulty}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">{quiz.category}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {quiz.category}
+                  </span>
                 </div>
                 <CardTitle className="text-base font-semibold leading-snug">
                   {quiz.title}
@@ -466,7 +588,9 @@ export default function Quiz() {
                     disabled={isLoadingQuiz}
                   >
                     <Play className="mr-1.5 h-3.5 w-3.5" />
-                    {isLoadingQuiz ? "Loading Assessment..." : "Start Assessment"}
+                    {isLoadingQuiz
+                      ? "Loading Assessment..."
+                      : "Start Assessment"}
                   </Button>
                 </div>
               </CardContent>

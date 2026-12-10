@@ -12,9 +12,12 @@ import {
   HelpCircle,
   Newspaper,
   BarChart3,
+  Terminal,
   ArrowRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { coursesData } from "@/lib/coursesData";
+import { quizzesData } from "@/lib/quizzesData";
 
 export function FeatureCards() {
   const features = [
@@ -24,7 +27,7 @@ export function FeatureCards() {
         "Comprehensive cybersecurity courses from foundational concepts to advanced red-team exercises.",
       icon: BookOpen,
       href: "/learning",
-      stats: "50+ Courses",
+      stats: `${coursesData.length} Courses`,
       delay: "delay-100",
     },
     {
@@ -42,7 +45,7 @@ export function FeatureCards() {
         "Assess your tactical security posture with scenario-driven interactive evaluations.",
       icon: HelpCircle,
       href: "/quiz",
-      stats: "100+ Scenarios",
+      stats: `${quizzesData.length} Quizzes`,
       delay: "delay-300",
     },
     {
@@ -61,6 +64,15 @@ export function FeatureCards() {
       icon: BarChart3,
       href: "/dashboard",
       stats: "Personal Metrics",
+      delay: "delay-500",
+    },
+    {
+      title: "Interactive Security Labs",
+      description:
+        "Inspect phishing email headers and analyze password entropy and crack-time resistance.",
+      icon: Terminal,
+      href: "/labs",
+      stats: "Hands-On Simulators",
       delay: "delay-500",
     },
   ];

@@ -25,12 +25,15 @@ import {
   Lock,
 } from "lucide-react";
 import { coursesData, CourseData } from "@/lib/coursesData";
+import { getCourseMaterialById } from "@/lib/courseMaterialsRegistry";
+import { getCourseProgressPercent } from "@/lib/progressStorage";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function Learning() {
   const { user, isEnrolledInCourse } = useAuth();
+  const userId = user?.firebaseUid || user?.id || "";
   const [courses, setCourses] = useState<CourseData[]>([]);
   const [filteredCourses, setFilteredCourses] = useState<CourseData[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -48,14 +51,13 @@ export default function Learning() {
     let filtered = courses;
 
     if (searchQuery) {
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (course) =>
-          course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          course.description
-            .toLowerCase()
-            .includes(searchQuery.toLowerCase()) ||
-          course.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          course.instructor.toLowerCase().includes(searchQuery.toLowerCase()),
+          course.title.toLowerCase().includes(q) ||
+          course.description.toLowerCase().includes(q) ||
+          course.category.toLowerCase().includes(q) ||
+          course.instructor.toLowerCase().includes(q),
       );
     }
 
@@ -77,7 +79,16 @@ export default function Learning() {
   const enrolledCourses = user?.enrolledCourses
     ? courses.filter((course) => user.enrolledCourses.includes(course.id))
     : [];
-  const availableCourses = filteredCourses;
+
+  const getRealProgress = (courseId: string): number => {
+    if (!userId) return 0;
+    const material = getCourseMaterialById(courseId);
+    const totalLessons = material.modules.reduce(
+      (sum, mod) => sum + mod.lessons.length,
+      0,
+    );
+    return getCourseProgressPercent(userId, courseId, totalLessons);
+  };
 
   const totalCourses = courses.length;
   const totalStudents = courses.reduce(
@@ -93,9 +104,14 @@ export default function Learning() {
       : "0.0";
 
   const completionRate =
-    user?.enrolledCourses?.length > 0
-      ? Math.min(95, Math.round(enrolledCourses.length * 15 + 65))
-      : 95;
+    enrolledCourses.length > 0
+      ? Math.round(
+          enrolledCourses.reduce(
+            (sum, course) => sum + getRealProgress(course.id),
+            0,
+          ) / enrolledCourses.length,
+        )
+      : 0;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -111,7 +127,8 @@ export default function Learning() {
             Master Cybersecurity Skills
           </h1>
           <p className="text-base text-muted-foreground leading-relaxed">
-            Advance your security expertise with interactive courses designed by industry engineers and threat analysts.
+            Advance your security expertise with interactive courses designed by
+            industry engineers and threat analysts.
           </p>
         </div>
 
@@ -120,7 +137,9 @@ export default function Learning() {
           <Card className="border border-border/60 bg-card text-center">
             <CardContent className="p-5">
               <BookOpen className="h-5 w-5 text-muted-foreground mx-auto mb-2" />
-              <div className="text-2xl font-bold tracking-tight">{totalCourses}</div>
+              <div className="text-2xl font-bold tracking-tight">
+                {totalCourses}
+              </div>
               <p className="text-xs text-muted-foreground">Courses</p>
             </CardContent>
           </Card>
@@ -130,20 +149,24 @@ export default function Learning() {
               <div className="text-2xl font-bold tracking-tight">
                 {(totalStudents / 1000).toFixed(0)}K+
               </div>
-              <p className="text-xs text-muted-foreground">Students</p>
+              <p className="text-xs text-muted-foreground">Learners</p>
             </CardContent>
           </Card>
           <Card className="border border-border/60 bg-card text-center">
             <CardContent className="p-5">
               <Trophy className="h-5 w-5 text-muted-foreground mx-auto mb-2" />
-              <div className="text-2xl font-bold tracking-tight">{completionRate}%</div>
-              <p className="text-xs text-muted-foreground">Completion Rate</p>
+              <div className="text-2xl font-bold tracking-tight">
+                {completionRate}%
+              </div>
+              <p className="text-xs text-muted-foreground">Your Avg Progress</p>
             </CardContent>
           </Card>
           <Card className="border border-border/60 bg-card text-center">
             <CardContent className="p-5">
               <Target className="h-5 w-5 text-muted-foreground mx-auto mb-2" />
-              <div className="text-2xl font-bold tracking-tight">{averageRating}</div>
+              <div className="text-2xl font-bold tracking-tight">
+                {averageRating}
+              </div>
               <p className="text-xs text-muted-foreground">Avg. Rating</p>
             </CardContent>
           </Card>
@@ -151,45 +174,55 @@ export default function Learning() {
 
         {/* My Learning Section */}
         {enrolledCourses.length > 0 && (
-          <section className="mb-14 animate-fade-up delay-200">
-            <h2 className="text-xl font-bold tracking-tight mb-5">Continue Learning</h2>
+          <section className="mb-14 animate-fade-up delay-200 max-w-5xl mx-auto">
+            <h2 className="text-xl font-bold tracking-tight mb-5">
+              Continue Learning
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {enrolledCourses.map((course) => (
-                <Card
-                  key={course.id}
-                  className="border border-border/60 bg-card hover:border-border transition-all duration-300 shadow-sm"
-                >
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <Badge variant="outline" className="text-xs font-normal">
-                        {course.difficulty}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">{course.category}</span>
-                    </div>
-                    <CardTitle className="text-base font-semibold leading-snug">
-                      {course.title}
-                    </CardTitle>
-                    <CardDescription className="text-xs line-clamp-2">
-                      {course.description}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span>Progress: {(course as any).progress || 35}%</span>
-                        <span>{course.duration}</span>
+              {enrolledCourses.map((course) => {
+                const progress = getRealProgress(course.id);
+                return (
+                  <Card
+                    key={course.id}
+                    className="border border-border/60 bg-card hover:border-border transition-all duration-300 shadow-sm"
+                  >
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <Badge variant="outline" className="text-xs font-normal">
+                          {course.difficulty}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {course.category}
+                        </span>
                       </div>
-                      <Progress value={(course as any).progress || 35} className="h-1.5" />
-                      <Button className="w-full h-8 text-xs font-medium" asChild>
-                        <Link to={`/learning/${course.id}`}>
-                          <PlayCircle className="mr-1.5 h-3.5 w-3.5" />
-                          Resume Lesson
-                        </Link>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                      <CardTitle className="text-base font-semibold leading-snug">
+                        {course.title}
+                      </CardTitle>
+                      <CardDescription className="text-xs line-clamp-2">
+                        {course.description}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>Progress: {progress}%</span>
+                          <span>{course.duration}</span>
+                        </div>
+                        <Progress value={progress} className="h-1.5" />
+                        <Button
+                          className="w-full h-8 text-xs font-medium"
+                          asChild
+                        >
+                          <Link to={`/learning/${course.id}/enrolled`}>
+                            <PlayCircle className="mr-1.5 h-3.5 w-3.5" />
+                            Resume Lesson
+                          </Link>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           </section>
         )}
@@ -206,7 +239,7 @@ export default function Learning() {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant={selectedDifficulty ? "outline" : "default"}
                 size="sm"
@@ -219,7 +252,9 @@ export default function Learning() {
               {["Beginner", "Intermediate", "Advanced"].map((level) => (
                 <Button
                   key={level}
-                  variant={selectedDifficulty === level ? "default" : "outline"}
+                  variant={
+                    selectedDifficulty === level ? "default" : "outline"
+                  }
                   size="sm"
                   className="h-9 text-xs"
                   onClick={() => setSelectedDifficulty(level)}
@@ -241,7 +276,7 @@ export default function Learning() {
               All Topics
             </Button>
             {[...new Set(courses.map((c) => c.category))]
-              .slice(0, 8)
+              .slice(0, 10)
               .map((category) => (
                 <Button
                   key={category}
@@ -265,7 +300,7 @@ export default function Learning() {
         {/* Available Courses */}
         <section className="max-w-5xl mx-auto animate-fade-up delay-300">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {availableCourses.map((course) => (
+            {filteredCourses.map((course) => (
               <Card
                 key={course.id}
                 className="border border-border/60 bg-card hover:border-border hover:shadow-sm hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between"
@@ -275,7 +310,9 @@ export default function Learning() {
                     <Badge variant="outline" className="text-xs font-normal">
                       {course.difficulty}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">{course.category}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {course.category}
+                    </span>
                   </div>
                   <CardTitle className="text-base font-semibold leading-snug">
                     {course.title}
@@ -290,7 +327,9 @@ export default function Learning() {
                       <span>By {course.instructor}</span>
                       <div className="flex items-center gap-1">
                         <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="font-medium text-foreground">{course.rating}</span>
+                        <span className="font-medium text-foreground">
+                          {course.rating}
+                        </span>
                       </div>
                     </div>
 
@@ -348,7 +387,8 @@ export default function Learning() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mb-5 leading-relaxed">
-                Master proactive endpoint hardening, lateral movement detection, and OS-level security telemetry.
+                Master proactive endpoint hardening, lateral movement
+                detection, and OS-level security telemetry.
               </p>
               <Button size="sm" className="w-full h-8 text-xs" asChild>
                 <Link to="/learning/course-13">View Pathway</Link>
@@ -370,9 +410,15 @@ export default function Learning() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mb-5 leading-relaxed">
-                Architect secure multi-tenant cloud ecosystems following CIS benchmark recommendations.
+                Architect secure multi-tenant cloud ecosystems following CIS
+                benchmark recommendations.
               </p>
-              <Button size="sm" variant="outline" className="w-full h-8 text-xs border-border/60" asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full h-8 text-xs border-border/60"
+                asChild
+              >
                 <Link to="/learning/cloud-security">View Pathway</Link>
               </Button>
             </Card>

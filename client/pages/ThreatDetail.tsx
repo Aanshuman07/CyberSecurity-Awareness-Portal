@@ -317,13 +317,64 @@ export default function ThreatDetail() {
                       Remediation Artifacts
                     </div>
                     <div className="space-y-2">
-                      <Button variant="outline" size="sm" className="w-full h-8 text-xs justify-start border-border/60">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full h-8 text-xs justify-start border-border/60"
+                        onClick={() => {
+                          const lines = [
+                            `# Remediation Checklist: ${threat.name}`,
+                            `Category: ${threat.category} | Severity: ${threat.severity} | Risk: ${threat.riskLevel}/100`,
+                            "",
+                            "## Recommended Prevention Controls",
+                            ...threat.prevention.map((p, i) => `- [ ] ${i + 1}. ${p}`),
+                            "",
+                            "## Detection Indicators",
+                            ...threat.indicators.map((ind) => `- ${ind}`),
+                          ].join("\n");
+                          const blob = new Blob([lines], { type: "text/markdown" });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${threat.id}-remediation-checklist.md`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                      >
                         <Download className="h-3.5 w-3.5 mr-2" />
                         Download Remediation Checklist
                       </Button>
-                      <Button variant="outline" size="sm" className="w-full h-8 text-xs justify-start border-border/60">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full h-8 text-xs justify-start border-border/60"
+                        onClick={() => {
+                          const sigmaRule = [
+                            `title: Detect ${threat.name}`,
+                            `id: ${threat.id}`,
+                            `status: experimental`,
+                            `description: Starter detection rule for ${threat.category} (${threat.name})`,
+                            `level: ${threat.severity.toLowerCase()}`,
+                            `logsource:`,
+                            `  category: process_creation`,
+                            `detection:`,
+                            `  keywords:`,
+                            ...threat.indicators
+                              .slice(0, 5)
+                              .map((ind) => `    - "${ind.replace(/"/g, "'")}"`),
+                            `  condition: keywords`,
+                          ].join("\n");
+                          const blob = new Blob([sigmaRule], { type: "text/yaml" });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${threat.id}-sigma-rule.yml`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                      >
                         <Target className="h-3.5 w-3.5 mr-2" />
-                        YARA / Sigma Detection Rules
+                        Download Sigma Detection Rule
                       </Button>
                     </div>
                   </Card>

@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Shield, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { coursesData } from "@/lib/coursesData";
+import { quizzesData } from "@/lib/quizzesData";
 
 export function Hero() {
   return (
@@ -55,12 +57,12 @@ export function Hero() {
           {/* Stats */}
           <div className="grid grid-cols-3 gap-6 max-w-lg mx-auto pt-8 border-t border-border/60 animate-fade-up delay-300">
             <div className="text-center">
-              <div className="text-2xl md:text-3xl font-bold text-foreground font-mono mb-1">50+</div>
+              <div className="text-2xl md:text-3xl font-bold text-foreground font-mono mb-1">{coursesData.length}</div>
               <div className="text-xs text-muted-foreground font-medium">Defense Tracks</div>
             </div>
             <div className="text-center border-x border-border/60">
-              <div className="text-2xl md:text-3xl font-bold text-foreground font-mono mb-1">10K+</div>
-              <div className="text-xs text-muted-foreground font-medium">SecOps Trained</div>
+              <div className="text-2xl md:text-3xl font-bold text-foreground font-mono mb-1">{quizzesData.length}</div>
+              <div className="text-xs text-muted-foreground font-medium">Skill Assessments</div>
             </div>
             <div className="text-center">
               <div className="text-2xl md:text-3xl font-bold text-foreground font-mono mb-1">24/7</div>

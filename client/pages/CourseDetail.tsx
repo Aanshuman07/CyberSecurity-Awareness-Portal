@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -32,13 +33,22 @@ export default function CourseDetail() {
   const { enrollInCourse, isEnrolledInCourse } = useAuth();
   const course = courseId ? getCourseById(courseId) : null;
   const isEnrolled = courseId ? isEnrolledInCourse(courseId) : false;
+  const navTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current !== null) {
+        window.clearTimeout(navTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleEnrollment = () => {
     if (courseId) {
       enrollInCourse(courseId);
-      setTimeout(() => {
+      navTimerRef.current = window.setTimeout(() => {
         navigate(`/learning/${courseId}/enrolled`);
-      }, 600);
+      }, 300);
     }
   };
 
