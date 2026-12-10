@@ -1,7 +1,14 @@
 {
-  "name": "fusion-starter",
+  "name": "cybersecurity-awareness-portal",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "author": "Anshuman Raj <anshumanraj1122004@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aanshuman07/CyberSecurity-Awareness-Portal.git"
+  },
   "pkg": {
     "assets": [
       "dist/spa/*"

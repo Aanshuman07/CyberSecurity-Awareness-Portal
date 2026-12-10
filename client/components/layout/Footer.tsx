@@ -1,4 +1,4 @@
-import { Shield, Github, Twitter, Linkedin, Mail } from "lucide-react";
+import { Shield, Github } from "lucide-react";
 import { Link } from "react-router-dom";
 
 export function Footer() {
@@ -28,28 +28,14 @@ export function Footer() {
             </p>
             <div className="flex space-x-3">
               <a
-                href="#"
-                className="text-muted-foreground hover:text-primary hover:scale-110 transition-all duration-200 p-1.5"
+                href="https://github.com/Aanshuman07/CyberSecurity-Awareness-Portal"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub repository"
+                className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors duration-200 py-1.5"
               >
-                <Github className="h-5 w-5" />
-              </a>
-              <a
-                href="#"
-                className="text-muted-foreground hover:text-primary hover:scale-110 transition-all duration-200 p-1.5"
-              >
-                <Twitter className="h-5 w-5" />
-              </a>
-              <a
-                href="#"
-                className="text-muted-foreground hover:text-primary hover:scale-110 transition-all duration-200 p-1.5"
-              >
-                <Linkedin className="h-5 w-5" />
-              </a>
-              <a
-                href="#"
-                className="text-muted-foreground hover:text-primary hover:scale-110 transition-all duration-200 p-1.5"
-              >
-                <Mail className="h-5 w-5" />
+                <Github className="h-4 w-4" />
+                <span>View on GitHub</span>
               </a>
             </div>
           </div>
@@ -75,7 +61,7 @@ export function Footer() {
         {/* Bottom */}
         <div className="mt-14 pt-8 border-t border-border/40 flex flex-col md:flex-row justify-between items-center animate-fade-up delay-200">
           <p className="text-sm text-muted-foreground/80">
-            © 2024 CyberSafe Portal. All rights reserved.
+            © 2026 CyberSafe Portal. All rights reserved.
           </p>
           <p className="text-sm text-muted-foreground/80 mt-2 md:mt-0">
             Built with security and privacy in mind.

@@ -1,6 +1,6 @@
-# Fusion Starter
+# CyberSecurity Awareness Portal
 
-A production-ready full-stack React application template with integrated Express server, featuring React Router 6 SPA mode, TypeScript, Vitest, Zod and modern tooling.
+A full-stack React application with an integrated Express server, featuring React Router 6 SPA mode, TypeScript, Vitest, Zod, Firebase Auth, and Gemini AI integration.
 
 While the starter comes with a express server, only create endpoint when strictly neccesary, for example to encapsulate logic that must leave in the server, such as private keys handling, or certain DB operations, db...
 

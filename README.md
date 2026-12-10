@@ -62,7 +62,7 @@ Featuring an **Enterprise SOC (Security Operations Center) Minimalist UI**, real
 ## 📁 Project Structure
 
 ```plaintext
-Cybersecurity-Awareness-Portal/
+CyberSecurity-Awareness-Portal/
 ├── client/                     # React 18 SPA Frontend
 │   ├── components/
 │   │   ├── auth/              # LoginGate and authentication boundaries
@@ -100,8 +100,8 @@ Cybersecurity-Awareness-Portal/
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/GauravNayyar19/Cybersecurity-Awareness-Portal.git
-cd Cybersecurity-Awareness-Portal
+git clone https://github.com/Aanshuman07/CyberSecurity-Awareness-Portal.git
+cd CyberSecurity-Awareness-Portal
 ```
 
 ### 2. Install Dependencies
@@ -161,4 +161,6 @@ CyberSafe AI is strictly configured with comprehensive boundary checks:
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
+
+Maintained by [Anshuman Raj](https://github.com/Aanshuman07).
 

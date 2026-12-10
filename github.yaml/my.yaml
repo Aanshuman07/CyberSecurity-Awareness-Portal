@@ -1,10 +1,10 @@
 # my.yaml
 # Deployment configuration for Cybersecurity Awareness Portal
-# Deployed by: Gaurav
+# Deployed by: Anshuman
 
 project:
   name: Cybersecurity Awareness Portal
-  deployed_by: Gaurav ,Jay, Anshuman
+  deployed_by: Anshuman
   environment: production
   version: 1.0.0
-  deployment_date: 2024-06-09
+  deployment_date: 2026-12-10
